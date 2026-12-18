@@ -136,6 +136,19 @@ describe('UI store persistence', () => {
     expect(logError).toHaveBeenCalledWith('Failed to hydrate UI preferences', expect.any(Error));
   });
 
+  it('does not overwrite state from a newer app version', async () => {
+    const savedState = JSON.stringify({ state: { futureData: 'preserve' }, version: 3 });
+    localStorage.setItem('amal-admin-ui', savedState);
+    const logError = vi.spyOn(console, 'error').mockImplementation(() => {});
+
+    await hydrateUiStore();
+
+    expect(useUiStore.getState()['_hydrated']).toBe(false);
+    expect(useUiStore.getState()['_hydrationError']).toContain('newer version');
+    expect(localStorage.getItem('amal-admin-ui')).toBe(savedState);
+    expect(logError).toHaveBeenCalled();
+  });
+
   it('resets in-session collapsed state in a fresh store instance', async () => {
     await hydrateUiStore();
     useUiStore.getState().setCollapsed('category:daily', true);

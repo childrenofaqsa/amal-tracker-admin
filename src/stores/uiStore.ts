@@ -18,6 +18,7 @@ type UiState = {
 };
 
 const TOAST_MS = 3500;
+const UI_STORAGE_VERSION = 2;
 const storageReady = { value: false };
 const storage = createJSONStorage(() => ({
   getItem: (name: string) => localStorage.getItem(name),
@@ -63,10 +64,15 @@ export const useUiStore = create<UiState>()(
     }),
     {
       name: 'amal-admin-ui',
-      version: 2,
+      version: UI_STORAGE_VERSION,
       storage,
       partialize: () => ({}),
-      migrate: () => ({}),
+      migrate: (_state, version) => {
+        if (version > UI_STORAGE_VERSION) {
+          throw new Error('UI storage was created by a newer version of the app');
+        }
+        return {};
+      },
       skipHydration: true,
       onRehydrateStorage: () => (_state, error) => {
         if (error) {
@@ -101,7 +107,7 @@ function errorMessage(error: unknown) {
   return error instanceof Error ? error.message : String(error);
 }
 
-/** Open/closed state for a collapsible card, remembered across reloads. */
+/** Open/closed state for a collapsible card during the current session. */
 export function useCollapsed(key: string, defaultOpen = true) {
   const stored = useUiStore((s) => s.collapsed[key]);
   const setCollapsed = useUiStore((s) => s.setCollapsed);
