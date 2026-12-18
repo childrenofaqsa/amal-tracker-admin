@@ -1,7 +1,9 @@
+import { readFile } from 'node:fs/promises';
+import { resolve } from 'node:path';
 import { expect, test } from '@playwright/test';
 
 test('create category tree and item, then see it on the Today view', async ({ page, context }) => {
-  await page.goto('/');
+  await page.goto('./');
   await expect(page).toHaveURL(/\/amal$/);
   await expect(page.getByRole('heading', { name: 'নেক আমলের পথে...' })).toBeVisible();
 
@@ -45,7 +47,7 @@ test('create category tree and item, then see it on the Today view', async ({ pa
   await expect(page.getByText('প্রতি সপ্তাহ: শুক্রবার')).toBeVisible();
 
   // 2026-11-06 is a Friday, 2026-11-07 a Saturday.
-  await page.goto('/today?date=2026-11-06');
+  await page.goto('today?date=2026-11-06');
   await expect(page.getByText('শুক্রবার, ৬ নভেম্বর ২০২৬')).toBeVisible();
   await expect(page.getByText('জুমার সুন্নত')).toBeVisible();
   await expect(page.getByText('নামাজ ও ইবাদত / সুন্নত নামাজ').first()).toBeVisible();
@@ -59,7 +61,22 @@ test('create category tree and item, then see it on the Today view', async ({ pa
 
   await page.close();
   const reopenedPage = await context.newPage();
-  await reopenedPage.goto('/today?date=2026-11-06');
+  await reopenedPage.goto('today?date=2026-11-06');
   await expect(reopenedPage.getByText('জুমার সুন্নত')).toBeVisible();
   await expect(reopenedPage.getByText('নামাজ ও ইবাদত / সুন্নত নামাজ').first()).toBeVisible();
+});
+
+test('opens a client-side route from the GitHub Pages 404 fallback', async ({ page }) => {
+  const indexHtml = await readFile(resolve('dist', 'index.html'), 'utf8');
+  await page.route('**/today?*', (route) =>
+    route.fulfill({
+      status: 404,
+      contentType: 'text/html',
+      body: indexHtml,
+    }),
+  );
+
+  const response = await page.goto('today?date=2026-11-06');
+  expect(response?.status()).toBe(404);
+  await expect(page.getByText('শুক্রবার, ৬ নভেম্বর ২০২৬')).toBeVisible();
 });
