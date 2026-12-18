@@ -1,11 +1,13 @@
 import { create } from 'zustand';
-import { persist } from 'zustand/middleware';
+import { createJSONStorage, persist } from 'zustand/middleware';
 import { newId } from '@/lib/utils';
 
 export type ToastTone = 'success' | 'error' | 'info';
 export type Toast = { id: string; message: string; tone: ToastTone };
 
 type UiState = {
+  _hydrated: boolean;
+  _hydrationError: string | null;
   collapsed: Record<string, boolean>;
   setCollapsed: (key: string, collapsed: boolean) => void;
   toasts: Toast[];
@@ -16,30 +18,88 @@ type UiState = {
 };
 
 const TOAST_MS = 3500;
+const storageReady = { value: false };
+const storage = createJSONStorage(() => ({
+  getItem: (name: string) => localStorage.getItem(name),
+  setItem: (name: string, value: string) => {
+    if (!storageReady.value) return;
+    try {
+      localStorage.setItem(name, value);
+    } catch (error) {
+      console.error('Failed to persist UI preferences', error);
+    }
+  },
+  removeItem: (name: string) => {
+    if (storageReady.value) localStorage.removeItem(name);
+  },
+}));
 
 export const useUiStore = create<UiState>()(
   persist(
     (set, get) => ({
+      _hydrated: false,
+      _hydrationError: null,
       collapsed: {},
-      setCollapsed: (key, collapsed) =>
-        set((state) => ({ collapsed: { ...state.collapsed, [key]: collapsed } })),
+      setCollapsed: (key, collapsed) => {
+        if (!get()['_hydrated']) return;
+        set((state) => ({ collapsed: { ...state.collapsed, [key]: collapsed } }));
+      },
       toasts: [],
       toast: (message, tone = 'success') => {
+        if (!get()['_hydrated']) return;
         const id = newId();
         set((state) => ({ toasts: [...state.toasts, { id, message, tone }] }));
         setTimeout(() => get().dismissToast(id), TOAST_MS);
       },
-      dismissToast: (id) => set((state) => ({ toasts: state.toasts.filter((t) => t.id !== id) })),
+      dismissToast: (id) => {
+        if (!get()['_hydrated']) return;
+        set((state) => ({ toasts: state.toasts.filter((t) => t.id !== id) }));
+      },
       syncing: false,
-      setSyncing: (syncing) => set({ syncing }),
+      setSyncing: (syncing) => {
+        if (!get()['_hydrated']) return;
+        set({ syncing });
+      },
     }),
     {
       name: 'amal-admin-ui',
-      version: 1,
-      partialize: (state) => ({ collapsed: state.collapsed }),
+      version: 2,
+      storage,
+      partialize: () => ({}),
+      migrate: () => ({}),
+      skipHydration: true,
+      onRehydrateStorage: () => (_state, error) => {
+        if (error) {
+          console.error('Failed to hydrate UI preferences', error);
+          useUiStore.setState({ _hydrationError: errorMessage(error) });
+          return;
+        }
+        storageReady.value = true;
+        useUiStore.setState({ _hydrated: true, _hydrationError: null });
+      },
     },
   ),
 );
+
+export async function hydrateUiStore() {
+  useUiStore.setState({ _hydrationError: null });
+  try {
+    await useUiStore.persist.rehydrate();
+  } catch (error) {
+    console.error('Failed to hydrate UI preferences', error);
+    useUiStore.setState({ _hydrationError: errorMessage(error) });
+  }
+  const state = useUiStore.getState();
+  if (!state['_hydrated'] && !state['_hydrationError']) {
+    const message = 'UI preference storage is unavailable';
+    console.error(message);
+    useUiStore.setState({ _hydrationError: message });
+  }
+}
+
+function errorMessage(error: unknown) {
+  return error instanceof Error ? error.message : String(error);
+}
 
 /** Open/closed state for a collapsible card, remembered across reloads. */
 export function useCollapsed(key: string, defaultOpen = true) {

@@ -82,6 +82,16 @@ describe('database persistence', () => {
     }
   });
 
+  it('returns false from the versionchange handler', () => {
+    const database = new Dexie(uniqueDatabaseName());
+    installDatabaseLifecycleHandlers(database, {
+      reload: vi.fn<() => void>(),
+      alert: vi.fn<(message: string) => void>(),
+    });
+
+    expect(database.on('versionchange').fire({ oldVersion: 1, newVersion: 2 })).toBe(false);
+  });
+
   it('alerts when another tab keeps an older database connection open', async () => {
     const name = uniqueDatabaseName();
     const request = indexedDB.open(name, 1);

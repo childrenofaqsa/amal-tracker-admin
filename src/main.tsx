@@ -3,6 +3,7 @@ import './index.css';
 import { createRouter, RouterProvider } from '@tanstack/react-router';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
+import { StartupGate } from './components/StartupGate';
 import { requestPersistentStorage } from './features/sync/storage';
 import { routeTree } from './routeTree.gen';
 
@@ -21,6 +22,8 @@ if (!rootElement) throw new Error('Root element #root not found');
 
 createRoot(rootElement).render(
   <StrictMode>
-    <RouterProvider router={router} />
+    <StartupGate>
+      <RouterProvider router={router} />
+    </StartupGate>
   </StrictMode>,
 );

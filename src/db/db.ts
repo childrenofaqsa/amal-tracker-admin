@@ -31,6 +31,7 @@ export function installDatabaseLifecycleHandlers(
   database.on('versionchange', () => {
     database.close();
     handlers.reload();
+    return false;
   });
   database.on('blocked', () => {
     handlers.alert('অন্য একটি ট্যাব ডেটাবেস আপডেট আটকে রেখেছে। অন্য ট্যাবটি বন্ধ করে আবার চেষ্টা করুন।');
