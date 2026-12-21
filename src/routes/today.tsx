@@ -18,7 +18,10 @@ function TodayPage() {
 
   return (
     <>
-      <AppHeader subtitle="আজকের আমল, আযকার ও আত্মশুদ্ধি" />
+      <AppHeader
+        subtitle="আজকের আমল, আযকার ও আত্মশুদ্ধি"
+        back={{ to: '/$section', params: { section: 'amal' } }}
+      />
       <PageBody>
         <TodayView dateIso={date ?? todayIso} todayIso={todayIso} />
       </PageBody>

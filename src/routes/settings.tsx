@@ -32,7 +32,10 @@ export const Route = createFileRoute('/settings')({
 function SettingsPage() {
   return (
     <>
-      <AppHeader subtitle="সেটিংস ও ব্যাকআপ" />
+      <AppHeader
+        subtitle="সেটিংস ও ব্যাকআপ"
+        back={{ to: '/$section', params: { section: 'amal' } }}
+      />
       <PageBody>
         <SyncCard />
         <BackupCard />

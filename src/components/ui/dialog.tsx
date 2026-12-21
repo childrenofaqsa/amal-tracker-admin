@@ -3,6 +3,14 @@ import { Dialog as D } from 'radix-ui';
 import type { ReactNode } from 'react';
 import { Button } from './button';
 
+export function closeOpenDialog() {
+  const buttons = document.querySelectorAll<HTMLButtonElement>('[data-dialog-back-close]');
+  const button = buttons.item(buttons.length - 1);
+  if (!button) return false;
+  button.click();
+  return true;
+}
+
 type DialogProps = {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -28,7 +36,7 @@ export function Dialog({ open, onOpenChange, title, description, children }: Dia
               )}
             </div>
             <D.Close asChild>
-              <Button variant="ghost" size="iconSm" aria-label="বন্ধ করুন">
+              <Button variant="ghost" size="iconSm" aria-label="বন্ধ করুন" data-dialog-back-close>
                 <X />
               </Button>
             </D.Close>

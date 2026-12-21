@@ -1,8 +1,9 @@
-import { createRootRoute, Link, Outlet } from '@tanstack/react-router';
+import { createRootRoute, Link, Outlet, useBlocker } from '@tanstack/react-router';
 import { AppHeader, PageBody } from '@/components/AppHeader';
 import { BottomNav } from '@/components/BottomNav';
 import { Toaster } from '@/components/Toaster';
 import { buttonVariants } from '@/components/ui/button';
+import { closeOpenDialog } from '@/components/ui/dialog';
 
 export const Route = createRootRoute({
   component: RootLayout,
@@ -23,6 +24,11 @@ export const Route = createRootRoute({
 });
 
 function RootLayout() {
+  useBlocker({
+    shouldBlockFn: ({ action }) => action === 'BACK' && closeOpenDialog(),
+    enableBeforeUnload: false,
+  });
+
   return (
     <div className="min-h-dvh pb-24">
       <Outlet />
@@ -41,6 +47,12 @@ function NotFound() {
           <p className="font-semibold">এই পাতাটি নেই</p>
           <Link to="/" className={buttonVariants({ className: 'mt-4' })}>
             প্রথম পাতায় যান
+          </Link>
+          <Link
+            to="/today"
+            className={buttonVariants({ variant: 'outline', className: 'mt-4 ml-2' })}
+          >
+            আজকের তালিকা
           </Link>
         </div>
       </PageBody>

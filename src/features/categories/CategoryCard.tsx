@@ -2,7 +2,7 @@ import { Link } from '@tanstack/react-router';
 import { ChevronDown, Plus } from 'lucide-react';
 import { Collapsible } from 'radix-ui';
 import { childrenOf } from '@/domain/categoryTree';
-import type { Category, Section } from '@/domain/types';
+import { ROOT, type Category, type Section } from '@/domain/types';
 import { toBnDigits } from '@/lib/bn';
 import { CategoryIcon, categoryColor } from '@/lib/categoryStyle';
 import { cn } from '@/lib/utils';
@@ -13,7 +13,7 @@ type CategoryCardProps = {
   category: Category;
   categories: Category[];
   counts: Map<string, number>;
-  onAddChild: (parentId: string) => void;
+  originCategoryId?: string;
 };
 
 export function CategoryCard({
@@ -21,7 +21,7 @@ export function CategoryCard({
   category,
   categories,
   counts,
-  onAddChild,
+  originCategoryId,
 }: CategoryCardProps) {
   const [open, setOpen] = useCollapsed(`category:${category.id}`, false);
   const color = categoryColor(category.color);
@@ -63,7 +63,7 @@ export function CategoryCard({
         </span>
         <Collapsible.Trigger
           aria-label={`${category.name} ${open ? 'বন্ধ করুন' : 'খুলুন'}`}
-          className="grid size-9 place-items-center rounded-full text-stone-500 hover:bg-stone-100"
+          className="grid size-11 shrink-0 place-items-center rounded-full text-stone-500 hover:bg-stone-100"
         >
           <ChevronDown className={cn('size-5 transition-transform', open && 'rotate-180')} />
         </Collapsible.Trigger>
@@ -88,14 +88,16 @@ export function CategoryCard({
               </span>
             </Link>
           ))}
-          <button
-            type="button"
-            onClick={() => onAddChild(category.id)}
-            className="flex flex-col items-center justify-center gap-1 rounded-2xl border border-dashed border-stone-300 p-3 text-sm text-stone-500 hover:bg-white/60"
+          <Link
+            to="/$section/categories/new"
+            params={{ section }}
+            search={{ parent: category.id, cat: originCategoryId ?? ROOT }}
+            state={{ categoryCreateOrigin: true }}
+            className="flex min-h-11 flex-col items-center justify-center gap-1 rounded-2xl border border-dashed border-stone-300 p-3 text-sm text-stone-500 hover:bg-white/60"
           >
             <Plus className="size-6" aria-hidden />
             উপ-ক্যাটাগরি
-          </button>
+          </Link>
         </div>
       </Collapsible.Content>
     </Collapsible.Root>

@@ -22,13 +22,19 @@ export function BottomNav() {
         {SECTIONS.map((section) => {
           const Icon = SECTION_ICONS[section];
           return (
-            <Link key={section} to="/$section" params={{ section }} className={tabClass}>
+            <Link
+              key={section}
+              to="/$section"
+              params={{ section }}
+              className={tabClass}
+              activeProps={{ 'aria-current': 'page' }}
+            >
               <Icon aria-hidden />
               {SECTION_META[section].label}
             </Link>
           );
         })}
-        <Link to="/today" className={tabClass}>
+        <Link to="/today" className={tabClass} activeProps={{ 'aria-current': 'page' }}>
           <CalendarCheck aria-hidden />
           আজ
         </Link>

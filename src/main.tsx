@@ -20,6 +20,12 @@ declare module '@tanstack/react-router' {
   }
 }
 
+declare module '@tanstack/history' {
+  interface HistoryState {
+    itemFormOrigin?: boolean;
+  }
+}
+
 void requestPersistentStorage();
 
 const rootElement = document.getElementById('root');

@@ -1,17 +1,23 @@
-import { createFileRoute, Link } from '@tanstack/react-router';
-import { ChevronLeft, FolderPlus, FolderTree, Plus, Star } from 'lucide-react';
-import { useState } from 'react';
-import { AppHeader, PageBody } from '@/components/AppHeader';
-import { buttonVariants, Button } from '@/components/ui/button';
+import { createFileRoute, Link, useNavigate } from '@tanstack/react-router';
+import { ChevronLeft, FolderPlus, FolderTree, Plus } from 'lucide-react';
+import { AppHeader, LoadingPage, PageBody } from '@/components/AppHeader';
+import { buttonVariants } from '@/components/ui/button';
+import { Select } from '@/components/ui/input';
 import { useCategories, useItems } from '@/db/hooks';
-import { childrenOf, countItemsDeep, getAncestors, indexById } from '@/domain/categoryTree';
+import {
+  buildTree,
+  categoryPathLabel,
+  childrenOf,
+  countItemsDeep,
+  flattenTree,
+  getAncestors,
+  indexById,
+} from '@/domain/categoryTree';
 import { SECTION_META } from '@/domain/sections';
 import { ROOT, type Section } from '@/domain/types';
 import { CategoryCard } from '@/features/categories/CategoryCard';
-import { CategoryDialog, type CategoryDialogMode } from '@/features/categories/CategoryDialog';
 import { ItemCard } from '@/features/items/ItemCard';
 import { toBnDigits } from '@/lib/bn';
-import { cn } from '@/lib/utils';
 
 type SectionSearch = { cat?: string };
 
@@ -24,13 +30,18 @@ export const Route = createFileRoute('/$section/')({
 function SectionPage() {
   const { section } = Route.useParams();
   const { cat } = Route.useSearch();
+  const navigate = useNavigate();
   const categories = useCategories(section);
   const items = useItems(section);
-  const [dialog, setDialog] = useState<CategoryDialogMode | null>(null);
   const meta = SECTION_META[section];
 
   if (!categories || !items) {
-    return <AppHeader subtitle={meta.tagline} />;
+    return (
+      <>
+        <AppHeader subtitle={meta.tagline} />
+        <LoadingPage />
+      </>
+    );
   }
 
   const byId = indexById(categories);
@@ -62,8 +73,37 @@ function SectionPage() {
         ) : (
           <>
             <VerseBanner text={meta.verse.text} source={meta.verse.source} />
-            <CategoryChips section={section} categories={childCategories} />
           </>
+        )}
+
+        {categories.length > 0 && (
+          <div>
+            <label
+              htmlFor="category-jump"
+              className="mb-1 block text-sm font-medium text-stone-700"
+            >
+              ক্যাটাগরিতে যান
+            </label>
+            <Select
+              id="category-jump"
+              value={current?.id ?? ROOT}
+              onChange={(event) => {
+                const id = event.target.value;
+                void navigate({
+                  to: '/$section',
+                  params: { section },
+                  search: id === ROOT ? {} : { cat: id },
+                });
+              }}
+            >
+              <option value={ROOT}>মূল ক্যাটাগরি</option>
+              {flattenTree(buildTree(categories)).map(({ category }) => (
+                <option key={category.id} value={category.id}>
+                  {categoryPathLabel(byId, category.id)}
+                </option>
+              ))}
+            </Select>
+          </div>
         )}
 
         {cat && !current && (
@@ -77,24 +117,30 @@ function SectionPage() {
             to="/$section/new"
             params={{ section }}
             search={current ? { cat: current.id } : {}}
+            state={{ itemFormOrigin: true }}
             className={buttonVariants()}
           >
             <Plus /> নতুন {meta.label}
           </Link>
-          <Button
-            variant="outline"
-            onClick={() => setDialog({ kind: 'create', parentId: currentId })}
+          <Link
+            to="/$section/categories/new"
+            params={{ section }}
+            search={{ parent: currentId, cat: current?.id ?? ROOT }}
+            state={{ categoryCreateOrigin: true }}
+            className={`${buttonVariants({ variant: 'outline' })} min-h-11`}
           >
             <FolderPlus /> {current ? 'উপ-ক্যাটাগরি' : 'ক্যাটাগরি'}
-          </Button>
+          </Link>
           <Link
             to="/$section/categories"
             params={{ section }}
+            search={current ? { cat: current.id } : {}}
             className={buttonVariants({ variant: 'ghost' })}
           >
             <FolderTree /> ক্যাটাগরি ব্যবস্থাপনা
           </Link>
         </div>
+        <p className="text-sm text-stone-600">নতুন আইটেম ও ক্যাটাগরি আলাদা পাতায় তৈরি হবে।</p>
 
         {childCategories.length > 0 && (
           <section aria-label="ক্যাটাগরি" className="space-y-3">
@@ -105,7 +151,7 @@ function SectionPage() {
                 category={category}
                 categories={categories}
                 counts={counts}
-                onAddChild={(parentId) => setDialog({ kind: 'create', parentId })}
+                originCategoryId={current?.id}
               />
             ))}
           </section>
@@ -134,13 +180,6 @@ function SectionPage() {
           </div>
         )}
       </PageBody>
-
-      <CategoryDialog
-        section={section}
-        categories={categories}
-        mode={dialog}
-        onClose={() => setDialog(null)}
-      />
     </>
   );
 }
@@ -154,37 +193,6 @@ function VerseBanner({ text, source }: { text: string; source: string }) {
   );
 }
 
-function CategoryChips({
-  section,
-  categories,
-}: {
-  section: Section;
-  categories: { id: string; name: string }[];
-}) {
-  if (categories.length === 0) return null;
-  const chip =
-    'inline-flex shrink-0 items-center gap-1.5 rounded-full border px-4 py-2 text-sm font-medium transition-colors';
-  return (
-    <nav aria-label="ক্যাটাগরি ফিল্টার" className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1">
-      <span className={cn(chip, 'border-brand-800 bg-brand-800 text-white')}>
-        <Star className="size-4 fill-amber-300 text-amber-300" aria-hidden />
-        সকল {SECTION_META[section].label}
-      </span>
-      {categories.map((c) => (
-        <Link
-          key={c.id}
-          to="/$section"
-          params={{ section }}
-          search={{ cat: c.id }}
-          className={cn(chip, 'border-stone-200 bg-white text-stone-700 hover:bg-stone-50')}
-        >
-          {c.name}
-        </Link>
-      ))}
-    </nav>
-  );
-}
-
 function Breadcrumbs({
   section,
   trail,
@@ -195,7 +203,7 @@ function Breadcrumbs({
   return (
     <nav aria-label="অবস্থান" className="flex flex-wrap items-center gap-1 text-sm">
       <Link to="/$section" params={{ section }} className="text-brand-700 hover:underline">
-        সকল {SECTION_META[section].label}
+        মূল ক্যাটাগরি
       </Link>
       {trail.map((c, i) => (
         <span key={c.id} className="flex items-center gap-1">

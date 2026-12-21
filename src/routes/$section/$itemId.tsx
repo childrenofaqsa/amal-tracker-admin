@@ -1,5 +1,5 @@
 import { createFileRoute, Link } from '@tanstack/react-router';
-import { AppHeader, PageBody } from '@/components/AppHeader';
+import { AppHeader, LoadingPage, PageBody } from '@/components/AppHeader';
 import { buttonVariants } from '@/components/ui/button';
 import { useCategories, useItem } from '@/db/hooks';
 import { SECTION_META } from '@/domain/sections';
@@ -26,6 +26,7 @@ function EditItemPage() {
         subtitle={`${label} সম্পাদনা`}
         back={{ to: '/$section', params: { section }, search: backCat ? { cat: backCat } : {} }}
       />
+      {(item === undefined || !categories) && <LoadingPage />}
       <PageBody>
         {item !== undefined && categories && !found && (
           <div className="rounded-2xl bg-white p-6 text-center shadow-sm">
@@ -46,6 +47,7 @@ function EditItemPage() {
             categories={categories}
             item={found}
             initialCategoryId={found.categoryId}
+            guardUnsavedChanges
             onDone={done}
           />
         )}

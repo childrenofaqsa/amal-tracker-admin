@@ -1,4 +1,10 @@
-import { Link, useNavigate, type NavigateOptions } from '@tanstack/react-router';
+import {
+  Link,
+  useCanGoBack,
+  useNavigate,
+  useRouter,
+  type NavigateOptions,
+} from '@tanstack/react-router';
 import { ChevronLeft, Leaf, Settings } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { SyncButton } from '@/features/sync/SyncButton';
@@ -12,6 +18,8 @@ type AppHeaderProps = {
 
 export function AppHeader({ subtitle, back, actions }: AppHeaderProps) {
   const navigate = useNavigate();
+  const router = useRouter();
+  const canGoBack = useCanGoBack();
 
   return (
     <header className="relative overflow-hidden bg-linear-to-br from-brand-900 via-brand-800 to-brand-600 pt-[env(safe-area-inset-top)] text-white">
@@ -20,7 +28,7 @@ export function AppHeader({ subtitle, back, actions }: AppHeaderProps) {
         {back && (
           <button
             type="button"
-            onClick={() => navigate(back)}
+            onClick={() => (canGoBack ? router.history.back() : navigate(back))}
             aria-label="ফিরে যান"
             className="grid size-11 shrink-0 place-items-center rounded-full bg-cream text-brand-900 shadow-md"
           >
@@ -32,7 +40,7 @@ export function AppHeader({ subtitle, back, actions }: AppHeaderProps) {
             <Leaf className="size-7 fill-brand-200 text-brand-200" aria-hidden />
             আমল
           </p>
-          <h1 className="truncate text-sm text-white/85">{subtitle}</h1>
+          <h1 className="text-base leading-snug font-semibold text-white">{subtitle}</h1>
         </div>
         <div className="flex shrink-0 items-center gap-2">
           {actions}
@@ -60,4 +68,14 @@ export function AppHeader({ subtitle, back, actions }: AppHeaderProps) {
 
 export function PageBody({ children }: { children: ReactNode }) {
   return <main className="mx-auto -mt-2 max-w-3xl space-y-4 px-4 pb-6">{children}</main>;
+}
+
+export function LoadingPage() {
+  return (
+    <PageBody>
+      <output className="block rounded-2xl bg-white p-6 text-center text-stone-600 shadow-sm">
+        তথ্য লোড হচ্ছে...
+      </output>
+    </PageBody>
+  );
 }

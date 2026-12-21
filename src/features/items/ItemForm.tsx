@@ -1,3 +1,4 @@
+import { useBlocker } from '@tanstack/react-router';
 import {
   BookOpen,
   CalendarCheck,
@@ -10,9 +11,10 @@ import {
   Trash2,
 } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
+import { flushSync } from 'react-dom';
 import { CollapsibleCard } from '@/components/CollapsibleCard';
 import { Button } from '@/components/ui/button';
-import { ConfirmDialog } from '@/components/ui/dialog';
+import { closeOpenDialog, ConfirmDialog } from '@/components/ui/dialog';
 import { FieldError, IconBadge, Label, RequiredMark } from '@/components/ui/field';
 import { Input, Textarea } from '@/components/ui/input';
 import { createItem, deleteItem, updateItem } from '@/db/itemsRepo';
@@ -33,11 +35,19 @@ type ItemFormProps = {
   categories: Category[];
   item?: Item;
   initialCategoryId: string;
+  guardUnsavedChanges?: boolean;
   /** Called with the saved item's category after create/update/delete. */
   onDone: (categoryId: string) => void;
 };
 
-export function ItemForm({ section, categories, item, initialCategoryId, onDone }: ItemFormProps) {
+export function ItemForm({
+  section,
+  categories,
+  item,
+  initialCategoryId,
+  guardUnsavedChanges = false,
+  onDone,
+}: ItemFormProps) {
   const meta = SECTION_META[section];
   const [confirmDelete, setConfirmDelete] = useState(false);
 
@@ -49,6 +59,7 @@ export function ItemForm({ section, categories, item, initialCategoryId, onDone 
       try {
         if (item) await updateItem(item.id, input);
         else await createItem(input);
+        form.reset(values);
         toast('সংরক্ষিত হয়েছে');
         onDone(input.categoryId);
       } catch (e) {
@@ -66,6 +77,7 @@ export function ItemForm({ section, categories, item, initialCategoryId, onDone 
         void form.handleSubmit();
       }}
     >
+      {guardUnsavedChanges && <UnsavedChangesGuard isDirty={() => form.state.isDirty} />}
       <div className={meta.hasCount ? 'grid grid-cols-[1fr_6.5rem] gap-3' : undefined}>
         <form.Field name="name">
           {(field) => {
@@ -303,6 +315,8 @@ export function ItemForm({ section, categories, item, initialCategoryId, onDone 
           description="মুছে ফেলার পর এটি আর তালিকায় দেখা যাবে না।"
           onConfirm={async () => {
             await deleteItem(item.id);
+            flushSync(() => setConfirmDelete(false));
+            form.reset();
             toast('মুছে ফেলা হয়েছে');
             onDone(item.categoryId);
           }}
@@ -310,6 +324,16 @@ export function ItemForm({ section, categories, item, initialCategoryId, onDone 
       )}
     </form>
   );
+}
+
+function UnsavedChangesGuard({ isDirty }: { isDirty: () => boolean }) {
+  useBlocker({
+    shouldBlockFn: ({ action }) =>
+      (action === 'BACK' && closeOpenDialog()) ||
+      (isDirty() && !window.confirm('সংরক্ষণ না করা পরিবর্তন হারিয়ে যাবে। চলে যেতে চান?')),
+    enableBeforeUnload: isDirty,
+  });
+  return null;
 }
 
 function FieldBlock({

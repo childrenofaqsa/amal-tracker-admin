@@ -1,4 +1,4 @@
-import { useNavigate } from '@tanstack/react-router';
+import { Link, useNavigate } from '@tanstack/react-router';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -82,7 +82,24 @@ export function TodayView({ dateIso, todayIso }: { dateIso: string; todayIso: st
         </div>
       </div>
 
-      {groups && (
+      {!groups && (
+        <output className="block rounded-2xl bg-white p-6 text-center text-stone-600">
+          তথ্য লোড হচ্ছে...
+        </output>
+      )}
+      {groups && total === 0 && (
+        <div className="rounded-2xl bg-white p-6 text-center text-stone-600">
+          <p>এই দিনে কোনো আমল নির্ধারিত নেই।</p>
+          <Link
+            to="/$section"
+            params={{ section: 'amal' }}
+            className="mt-2 inline-block font-semibold text-brand-700 underline"
+          >
+            আমল দেখুন বা যোগ করুন
+          </Link>
+        </div>
+      )}
+      {groups && total > 0 && (
         <>
           <SectionGroupCard section="amal" groups={groups.amal} />
           <SectionGroupCard section="azkar" groups={groups.azkar} />

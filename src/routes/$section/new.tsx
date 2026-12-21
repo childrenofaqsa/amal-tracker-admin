@@ -1,5 +1,5 @@
 import { createFileRoute } from '@tanstack/react-router';
-import { AppHeader, PageBody } from '@/components/AppHeader';
+import { AppHeader, LoadingPage, PageBody } from '@/components/AppHeader';
 import { useCategories } from '@/db/hooks';
 import { SECTION_META } from '@/domain/sections';
 import { ROOT } from '@/domain/types';
@@ -18,7 +18,7 @@ function NewItemPage() {
   const { section } = Route.useParams();
   const { cat } = Route.useSearch();
   const categories = useCategories(section);
-  const done = useDoneNavigation(section);
+  const done = useDoneNavigation(section, cat ?? ROOT);
   const label = SECTION_META[section].label;
 
   return (
@@ -27,12 +27,14 @@ function NewItemPage() {
         subtitle={`নতুন ${label} যুক্ত করুন`}
         back={{ to: '/$section', params: { section }, search: cat ? { cat } : {} }}
       />
+      {!categories && <LoadingPage />}
       <PageBody>
         {categories && (
           <ItemForm
             section={section}
             categories={categories}
             initialCategoryId={cat && categories.some((c) => c.id === cat) ? cat : ROOT}
+            guardUnsavedChanges
             onDone={done}
           />
         )}

@@ -1,4 +1,4 @@
-import { Link } from '@tanstack/react-router';
+import { Link, useLocation } from '@tanstack/react-router';
 import { ArrowDown, ArrowUp, BookOpen, CalendarDays, Landmark, Link2, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { Button } from '@/components/ui/button';
@@ -18,6 +18,7 @@ type ItemCardProps = {
 
 export function ItemCard({ item, categoryPath, manage }: ItemCardProps) {
   const [confirming, setConfirming] = useState(false);
+  const originHref = useLocation({ select: (location) => location.href });
   const linkCount =
     item.links.length +
     [...item.quranRefs, ...item.hadithRefs].reduce((sum, r) => sum + r.links.length, 0);
@@ -28,6 +29,7 @@ export function ItemCard({ item, categoryPath, manage }: ItemCardProps) {
         <Link
           to="/$section/$itemId"
           params={{ section: item.section, itemId: item.id }}
+          state={{ itemFormOrigin: true, itemFormOriginHref: originHref }}
           className="min-w-0 flex-1"
         >
           <h3 className="font-semibold text-stone-800">{item.name}</h3>

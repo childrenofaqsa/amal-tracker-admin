@@ -1,8 +1,8 @@
-import { createFileRoute } from '@tanstack/react-router';
+import { createFileRoute, Link } from '@tanstack/react-router';
 import { ArrowDown, ArrowUp, FolderPlus, Pencil, Plus, Trash2 } from 'lucide-react';
 import { useState } from 'react';
-import { AppHeader, PageBody } from '@/components/AppHeader';
-import { Button } from '@/components/ui/button';
+import { AppHeader, LoadingPage, PageBody } from '@/components/AppHeader';
+import { buttonVariants, Button } from '@/components/ui/button';
 import { ConfirmDialog } from '@/components/ui/dialog';
 import { deleteCategory, reorderCategory } from '@/db/categoriesRepo';
 import { useCategories, useItems } from '@/db/hooks';
@@ -16,11 +16,14 @@ import { cn } from '@/lib/utils';
 import { toast } from '@/stores/uiStore';
 
 export const Route = createFileRoute('/$section/categories')({
+  validateSearch: (search: Record<string, unknown>): { cat?: string } =>
+    typeof search.cat === 'string' && search.cat ? { cat: search.cat } : {},
   component: CategoryManagerPage,
 });
 
 function CategoryManagerPage() {
   const { section } = Route.useParams();
+  const { cat } = Route.useSearch();
   const categories = useCategories(section);
   const items = useItems(section);
   const [dialog, setDialog] = useState<CategoryDialogMode | null>(null);
@@ -30,10 +33,16 @@ function CategoryManagerPage() {
   const header = (
     <AppHeader
       subtitle={`${meta.label}: ক্যাটাগরি ব্যবস্থাপনা`}
-      back={{ to: '/$section', params: { section } }}
+      back={{ to: '/$section', params: { section }, search: cat ? { cat } : {} }}
     />
   );
-  if (!categories || !items) return header;
+  if (!categories || !items)
+    return (
+      <>
+        {header}
+        <LoadingPage />
+      </>
+    );
 
   const flat = flattenTree(buildTree(categories));
   const counts = countItemsDeep(categories, items);
@@ -47,9 +56,15 @@ function CategoryManagerPage() {
           <p className="text-sm text-stone-500">
             মোট {toBnDigits(categories.length)}টি ক্যাটাগরি। ভেতরে আমল বা উপ-ক্যাটাগরি থাকলে মুছে ফেলা যাবে না।
           </p>
-          <Button onClick={() => setDialog({ kind: 'create', parentId: ROOT })}>
+          <Link
+            to="/$section/categories/new"
+            params={{ section }}
+            search={{ parent: ROOT, manager: '1', ...(cat ? { cat } : {}) }}
+            state={{ categoryCreateOrigin: true }}
+            className={`${buttonVariants()} min-h-11`}
+          >
             <Plus /> ক্যাটাগরি
-          </Button>
+          </Link>
         </div>
 
         {flat.length === 0 ? (
@@ -89,47 +104,58 @@ function CategoryManagerPage() {
                   <div className="flex flex-wrap justify-end gap-2">
                     <Button
                       variant="ghost"
-                      size="iconSm"
+                      size="md"
+                      className="min-h-11"
                       aria-label={`${category.name} উপরে সরান`}
                       disabled={position <= 0}
                       onClick={() => reorderCategory(category.id, -1)}
                     >
                       <ArrowUp />
+                      উপরে
                     </Button>
                     <Button
                       variant="ghost"
-                      size="iconSm"
+                      size="md"
+                      className="min-h-11"
                       aria-label={`${category.name} নিচে সরান`}
                       disabled={position === siblings.length - 1}
                       onClick={() => reorderCategory(category.id, 1)}
                     >
                       <ArrowDown />
+                      নিচে
                     </Button>
-                    <Button
-                      variant="ghost"
-                      size="iconSm"
+                    <Link
+                      to="/$section/categories/new"
+                      params={{ section }}
+                      search={{ parent: category.id, manager: '1', ...(cat ? { cat } : {}) }}
+                      state={{ categoryCreateOrigin: true }}
+                      className={`${buttonVariants({ variant: 'ghost', size: 'md' })} min-h-11`}
                       aria-label={`${category.name}-এ উপ-ক্যাটাগরি যুক্ত করুন`}
-                      onClick={() => setDialog({ kind: 'create', parentId: category.id })}
                     >
                       <FolderPlus />
-                    </Button>
+                      উপ-ক্যাটাগরি
+                    </Link>
                     <Button
                       variant="ghost"
-                      size="iconSm"
+                      size="md"
+                      className="min-h-11"
                       aria-label={`${category.name} সম্পাদনা`}
                       onClick={() => setDialog({ kind: 'edit', category })}
                     >
                       <Pencil />
+                      সম্পাদনা
                     </Button>
                     <Button
                       variant="dangerGhost"
-                      size="iconSm"
+                      size="md"
+                      className="min-h-11"
                       aria-label={`${category.name} মুছে ফেলুন`}
                       title={deletable ? undefined : 'আগে ভেতরের আমল ও উপ-ক্যাটাগরি সরান'}
                       disabled={!deletable}
                       onClick={() => setDeleting(category)}
                     >
                       <Trash2 />
+                      মুছুন
                     </Button>
                   </div>
                 </li>

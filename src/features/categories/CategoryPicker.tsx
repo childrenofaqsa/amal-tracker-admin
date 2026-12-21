@@ -1,5 +1,5 @@
 import { Select } from '@/components/ui/input';
-import { buildTree, flattenTree } from '@/domain/categoryTree';
+import { buildTree, categoryPathLabel, flattenTree, indexById } from '@/domain/categoryTree';
 import { ROOT, type Category } from '@/domain/types';
 
 type CategoryPickerProps = {
@@ -21,13 +21,14 @@ export function CategoryPicker({
   excludeIds,
 }: CategoryPickerProps) {
   const options = flattenTree(buildTree(categories));
+  const byId = indexById(categories);
 
   return (
     <Select id={id} value={value} onChange={(e) => onChange(e.target.value)}>
       <option value={ROOT}>{rootLabel}</option>
-      {options.map(({ category, depth }) => (
+      {options.map(({ category }) => (
         <option key={category.id} value={category.id} disabled={excludeIds?.has(category.id)}>
-          {`${'\u00A0\u00A0\u00A0'.repeat(depth + 1)}${depth > 0 ? '└ ' : ''}${category.name}`}
+          {categoryPathLabel(byId, category.id)}
         </option>
       ))}
     </Select>

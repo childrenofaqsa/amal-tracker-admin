@@ -80,8 +80,8 @@ describe('UI store persistence', () => {
       expect(typeof useUiStore.getState().setCollapsed).toBe('function');
       expect(typeof useUiStore.getState().toast).toBe('function');
       expect(JSON.parse(localStorage.getItem('amal-admin-ui') ?? '{}')).toEqual({
-        state: {},
-        version: 2,
+        state: { collapsed: {} },
+        version: 3,
       });
       expect(await database.categories.get(category.id)).toEqual(category);
 
@@ -90,28 +90,28 @@ describe('UI store persistence', () => {
       useUiStore.getState().setSyncing(true);
       expect(useUiStore.getState().collapsed).toEqual({ 'category:session-only': true });
       expect(JSON.parse(localStorage.getItem('amal-admin-ui') ?? '{}')).toEqual({
-        state: {},
-        version: 2,
+        state: { collapsed: { 'category:session-only': true } },
+        version: 3,
       });
 
       vi.resetModules();
       const { hydrateUiStore: hydrateReloaded, useUiStore: reloadedStore } =
         await import('./uiStore');
       await hydrateReloaded();
-      expect(reloadedStore.getState().collapsed).toEqual({});
+      expect(reloadedStore.getState().collapsed).toEqual({ 'category:session-only': true });
       expect(await database.categories.get(category.id)).toEqual(category);
     },
   );
 
-  it('does not persist any UI state or actions after hydration', async () => {
+  it('persists collapsed state but not transient UI state or actions', async () => {
     await hydrateUiStore();
     useUiStore.getState().setCollapsed('category:daily', true);
     useUiStore.getState().toast('temporary toast');
     useUiStore.getState().setSyncing(true);
 
     expect(JSON.parse(localStorage.getItem('amal-admin-ui') ?? '{}')).toEqual({
-      state: {},
-      version: 2,
+      state: { collapsed: { 'category:daily': true } },
+      version: 3,
     });
   });
 
@@ -137,7 +137,7 @@ describe('UI store persistence', () => {
   });
 
   it('does not overwrite state from a newer app version', async () => {
-    const savedState = JSON.stringify({ state: { futureData: 'preserve' }, version: 3 });
+    const savedState = JSON.stringify({ state: { futureData: 'preserve' }, version: 4 });
     localStorage.setItem('amal-admin-ui', savedState);
     const logError = vi.spyOn(console, 'error').mockImplementation(() => {});
 
@@ -149,7 +149,7 @@ describe('UI store persistence', () => {
     expect(logError).toHaveBeenCalled();
   });
 
-  it('resets in-session collapsed state in a fresh store instance', async () => {
+  it('restores collapsed state in a fresh store instance', async () => {
     await hydrateUiStore();
     useUiStore.getState().setCollapsed('category:daily', true);
     expect(useUiStore.getState().collapsed).toEqual({ 'category:daily': true });
@@ -160,7 +160,7 @@ describe('UI store persistence', () => {
     expect(reloadedStore.getState()['_hydrated']).toBe(false);
     await hydrateReloaded();
     expect(reloadedStore.getState()['_hydrated']).toBe(true);
-    expect(reloadedStore.getState().collapsed).toEqual({});
+    expect(reloadedStore.getState().collapsed).toEqual({ 'category:daily': true });
     expect(reloadedStore.getState().toasts).toEqual([]);
     expect(reloadedStore.getState().syncing).toBe(false);
   });

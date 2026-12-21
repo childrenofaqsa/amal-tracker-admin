@@ -17,6 +17,7 @@ import { Route as SectionIndexRouteImport } from './routes/$section/index'
 import { Route as SectionItemIdRouteImport } from './routes/$section/$itemId'
 import { Route as SectionCategoriesRouteImport } from './routes/$section/categories'
 import { Route as SectionNewRouteImport } from './routes/$section/new'
+import { Route as SectionCategoriesNewRouteImport } from './routes/$section/categories_.new'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -58,6 +59,11 @@ const SectionNewRoute = SectionNewRouteImport.update({
   path: '/new',
   getParentRoute: () => SectionRouteRoute,
 } as any)
+const SectionCategoriesNewRoute = SectionCategoriesNewRouteImport.update({
+  id: '/categories_/new',
+  path: '/categories/new',
+  getParentRoute: () => SectionRouteRoute,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -68,6 +74,7 @@ export interface FileRoutesByFullPath {
   '/$section/categories': typeof SectionCategoriesRoute
   '/$section/new': typeof SectionNewRoute
   '/$section/': typeof SectionIndexRoute
+  '/$section/categories/new': typeof SectionCategoriesNewRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -77,6 +84,7 @@ export interface FileRoutesByTo {
   '/$section/categories': typeof SectionCategoriesRoute
   '/$section/new': typeof SectionNewRoute
   '/$section': typeof SectionIndexRoute
+  '/$section/categories/new': typeof SectionCategoriesNewRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -88,6 +96,7 @@ export interface FileRoutesById {
   '/$section/categories': typeof SectionCategoriesRoute
   '/$section/new': typeof SectionNewRoute
   '/$section/': typeof SectionIndexRoute
+  '/$section/categories_/new': typeof SectionCategoriesNewRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -100,6 +109,7 @@ export interface FileRouteTypes {
     | '/$section/categories'
     | '/$section/new'
     | '/$section/'
+    | '/$section/categories/new'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -109,6 +119,7 @@ export interface FileRouteTypes {
     | '/$section/categories'
     | '/$section/new'
     | '/$section'
+    | '/$section/categories/new'
   id:
     | '__root__'
     | '/'
@@ -119,6 +130,7 @@ export interface FileRouteTypes {
     | '/$section/categories'
     | '/$section/new'
     | '/$section/'
+    | '/$section/categories_/new'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -186,6 +198,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SectionNewRouteImport
       parentRoute: typeof SectionRouteRoute
     }
+    '/$section/categories_/new': {
+      id: '/$section/categories_/new'
+      path: '/categories/new'
+      fullPath: '/$section/categories/new'
+      preLoaderRoute: typeof SectionCategoriesNewRouteImport
+      parentRoute: typeof SectionRouteRoute
+    }
   }
 }
 
@@ -194,6 +213,7 @@ interface SectionRouteRouteChildren {
   SectionCategoriesRoute: typeof SectionCategoriesRoute
   SectionNewRoute: typeof SectionNewRoute
   SectionIndexRoute: typeof SectionIndexRoute
+  SectionCategoriesNewRoute: typeof SectionCategoriesNewRoute
 }
 
 const SectionRouteRouteChildren: SectionRouteRouteChildren = {
@@ -201,6 +221,7 @@ const SectionRouteRouteChildren: SectionRouteRouteChildren = {
   SectionCategoriesRoute: SectionCategoriesRoute,
   SectionNewRoute: SectionNewRoute,
   SectionIndexRoute: SectionIndexRoute,
+  SectionCategoriesNewRoute: SectionCategoriesNewRoute,
 }
 
 const SectionRouteRouteWithChildren = SectionRouteRoute._addFileChildren(
