@@ -1,6 +1,7 @@
 import { Dexie } from 'dexie';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { AmalDB, installDatabaseLifecycleHandlers } from './db';
+import { makeCategory, makeItem } from '@/test/factories';
+import { AmalDB, db, installDatabaseLifecycleHandlers } from './db';
 
 const databaseNames: string[] = [];
 
@@ -15,8 +16,9 @@ function uniqueDatabaseName() {
 }
 
 describe('database persistence', () => {
-  it('keeps records when an older app database is opened and reloaded by the current app', async () => {
-    const name = uniqueDatabaseName();
+  it('keeps all v1 stores when the current app opens and reloads the database', async () => {
+    const name = 'amal-admin';
+    databaseNames.push(name);
     const oldApp = new Dexie(name);
     oldApp.version(1).stores({
       categories: 'id, section, parentId, [section+parentId], syncState, updatedAt',
@@ -24,34 +26,42 @@ describe('database persistence', () => {
       meta: 'key',
     });
 
-    await oldApp.open();
-    await oldApp.table('categories').put({
+    const category = makeCategory({
       id: 'existing-category',
-      section: 'amal',
-      parentId: 'root',
       name: 'নামাজ',
-      order: 0,
       syncState: 'synced',
       updatedAt: 123,
     });
-    oldApp.close();
-
-    const updatedApp = new AmalDB(name);
-    await updatedApp.open();
-    expect(await updatedApp.categories.get('existing-category')).toMatchObject({
-      id: 'existing-category',
-      name: 'নামাজ',
-      syncState: 'synced',
+    const item = makeItem({ id: 'existing-item', categoryId: category.id });
+    const deletedItem = makeItem({
+      id: 'deleted-item',
+      categoryId: category.id,
+      deletedAt: 234,
+      updatedAt: 234,
     });
-    updatedApp.close();
+    const meta = { key: 'lastSyncAt', value: 123 };
+    try {
+      await oldApp.open();
+      await oldApp.table('categories').add(category);
+      await oldApp.table('items').bulkAdd([item, deletedItem]);
+      await oldApp.table('meta').add(meta);
+    } finally {
+      oldApp.close();
+    }
 
-    const reloadedApp = new AmalDB(name);
-    await reloadedApp.open();
-    expect(await reloadedApp.categories.get('existing-category')).toMatchObject({
-      id: 'existing-category',
-      name: 'নামাজ',
-    });
-    reloadedApp.close();
+    const expectPreservedOnOpen = async (app: AmalDB) => {
+      try {
+        await app.open();
+        expect(await app.categories.get(category.id)).toEqual(category);
+        expect(await app.items.get(item.id)).toEqual(item);
+        expect(await app.items.get(deletedItem.id)).toEqual(deletedItem);
+        expect(await app.meta.get(meta.key)).toEqual(meta);
+      } finally {
+        app.close();
+      }
+    };
+    await expectPreservedOnOpen(db);
+    await expectPreservedOnOpen(new AmalDB());
   });
 
   it('closes and reloads an older tab when a newer app version upgrades the database', async () => {

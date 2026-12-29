@@ -52,8 +52,8 @@ describe('UI store persistence', () => {
     expect(scheduleTimer).not.toHaveBeenCalled();
   });
 
-  it.each([0, 1])(
-    'discards legacy persisted UI state while preserving IndexedDB records (version %i)',
+  it.each([0, 1, 2])(
+    'preserves legacy collapsed preferences and IndexedDB records (version %i)',
     async (version) => {
       const database = new AmalDB(`ui-migration-${Date.now()}-${Math.random()}`);
       databases.push(database);
@@ -65,7 +65,7 @@ describe('UI store persistence', () => {
         'amal-admin-ui',
         JSON.stringify({
           state: {
-            collapsed: { 'category:old': true },
+            collapsed: { 'category:old': true, 'category:open': false, invalid: 'stale' },
             setCollapsed: 'stale non-function value',
             toast: 'stale non-function value',
           },
@@ -76,11 +76,12 @@ describe('UI store persistence', () => {
       await hydrateUiStore();
 
       expect(useUiStore.getState()['_hydrated']).toBe(true);
-      expect(useUiStore.getState().collapsed).toEqual({});
+      const savedPreferences = { 'category:old': true, 'category:open': false };
+      expect(useUiStore.getState().collapsed).toEqual(savedPreferences);
       expect(typeof useUiStore.getState().setCollapsed).toBe('function');
       expect(typeof useUiStore.getState().toast).toBe('function');
       expect(JSON.parse(localStorage.getItem('amal-admin-ui') ?? '{}')).toEqual({
-        state: { collapsed: {} },
+        state: { collapsed: savedPreferences },
         version: 3,
       });
       expect(await database.categories.get(category.id)).toEqual(category);
@@ -88,9 +89,10 @@ describe('UI store persistence', () => {
       useUiStore.getState().setCollapsed('category:session-only', true);
       useUiStore.getState().toast('temporary toast');
       useUiStore.getState().setSyncing(true);
-      expect(useUiStore.getState().collapsed).toEqual({ 'category:session-only': true });
+      const updatedPreferences = { ...savedPreferences, 'category:session-only': true };
+      expect(useUiStore.getState().collapsed).toEqual(updatedPreferences);
       expect(JSON.parse(localStorage.getItem('amal-admin-ui') ?? '{}')).toEqual({
-        state: { collapsed: { 'category:session-only': true } },
+        state: { collapsed: updatedPreferences },
         version: 3,
       });
 
@@ -98,7 +100,7 @@ describe('UI store persistence', () => {
       const { hydrateUiStore: hydrateReloaded, useUiStore: reloadedStore } =
         await import('./uiStore');
       await hydrateReloaded();
-      expect(reloadedStore.getState().collapsed).toEqual({ 'category:session-only': true });
+      expect(reloadedStore.getState().collapsed).toEqual(updatedPreferences);
       expect(await database.categories.get(category.id)).toEqual(category);
     },
   );
@@ -147,6 +149,21 @@ describe('UI store persistence', () => {
     expect(useUiStore.getState()['_hydrationError']).toContain('newer version');
     expect(localStorage.getItem('amal-admin-ui')).toBe(savedState);
     expect(logError).toHaveBeenCalled();
+  });
+
+  it('does not let an already open tab overwrite preferences saved by a newer app', async () => {
+    await hydrateUiStore();
+    const savedState = JSON.stringify({ state: { futureData: 'preserve' }, version: 4 });
+    localStorage.setItem('amal-admin-ui', savedState);
+    const logError = vi.spyOn(console, 'error').mockImplementation(() => {});
+
+    useUiStore.getState().setCollapsed('category:daily', true);
+
+    expect(localStorage.getItem('amal-admin-ui')).toBe(savedState);
+    expect(logError).toHaveBeenCalledWith(
+      'Failed to persist UI preferences',
+      expect.objectContaining({ message: expect.stringContaining('newer version') }),
+    );
   });
 
   it('restores collapsed state in a fresh store instance', async () => {

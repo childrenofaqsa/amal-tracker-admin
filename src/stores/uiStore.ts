@@ -20,11 +20,39 @@ type UiState = {
 const TOAST_MS = 3500;
 const UI_STORAGE_VERSION = 3;
 const storageReady = { value: false };
+
+function assertSupportedVersion(version: unknown) {
+  if (typeof version === 'number' && version > UI_STORAGE_VERSION) {
+    throw new Error('UI storage was created by a newer version of the app');
+  }
+}
+
+function readCollapsed(persisted: unknown): UiState['collapsed'] {
+  const collapsed =
+    persisted && typeof persisted === 'object' && 'collapsed' in persisted
+      ? persisted.collapsed
+      : null;
+  if (!collapsed || typeof collapsed !== 'object' || Array.isArray(collapsed)) return {};
+  return Object.fromEntries(
+    Object.entries(collapsed).filter(
+      (entry): entry is [string, boolean] => typeof entry[1] === 'boolean',
+    ),
+  );
+}
+
 const storage = createJSONStorage(() => ({
   getItem: (name: string) => localStorage.getItem(name),
   setItem: (name: string, value: string) => {
     if (!storageReady.value) return;
     try {
+      // Another tab may have upgraded the stored preferences since this tab hydrated.
+      const raw = localStorage.getItem(name);
+      if (raw !== null) {
+        const saved: unknown = JSON.parse(raw);
+        if (saved && typeof saved === 'object' && 'version' in saved) {
+          assertSupportedVersion(saved.version);
+        }
+      }
       localStorage.setItem(name, value);
     } catch (error) {
       console.error('Failed to persist UI preferences', error);
@@ -67,25 +95,11 @@ export const useUiStore = create<UiState>()(
       version: UI_STORAGE_VERSION,
       storage,
       partialize: (state) => ({ collapsed: state.collapsed }),
-      migrate: (_state, version) => {
-        if (version > UI_STORAGE_VERSION) {
-          throw new Error('UI storage was created by a newer version of the app');
-        }
-        return { collapsed: {} };
+      migrate: (state, version) => {
+        assertSupportedVersion(version);
+        return { collapsed: readCollapsed(state) };
       },
-      merge: (persisted, current) => {
-        const collapsed =
-          persisted && typeof persisted === 'object' && 'collapsed' in persisted
-            ? persisted.collapsed
-            : null;
-        const entries =
-          collapsed && typeof collapsed === 'object'
-            ? Object.entries(collapsed).filter(
-                (entry): entry is [string, boolean] => typeof entry[1] === 'boolean',
-              )
-            : [];
-        return { ...current, collapsed: Object.fromEntries(entries) };
-      },
+      merge: (persisted, current) => ({ ...current, collapsed: readCollapsed(persisted) }),
       skipHydration: true,
       onRehydrateStorage: () => (_state, error) => {
         if (error) {
