@@ -1,6 +1,6 @@
 import { createFileRoute } from '@tanstack/react-router';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { CloudOff, Download, HardDrive, ShieldCheck, Trash2, Upload } from 'lucide-react';
+import { CloudOff, Download, HardDrive, Sheet, ShieldCheck, Trash2, Upload } from 'lucide-react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { AppHeader, PageBody } from '@/components/AppHeader';
 import { Button } from '@/components/ui/button';
@@ -15,6 +15,7 @@ import {
   resetAllData,
   type ImportMode,
 } from '@/features/sync/backup';
+import { SheetsControls } from '@/features/sync/SheetsControls';
 import {
   getStorageInfo,
   requestPersistentStorage,
@@ -39,6 +40,9 @@ function SettingsPage() {
       <PageBody>
         <SyncCard />
         <BackupCard />
+        <Card icon={<Sheet />} title="গুগল শিট">
+          <SheetsControls />
+        </Card>
         <StorageCard />
         <DangerCard />
       </PageBody>
