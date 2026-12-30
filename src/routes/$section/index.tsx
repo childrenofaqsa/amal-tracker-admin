@@ -1,36 +1,31 @@
-import { createFileRoute, Link, useNavigate } from '@tanstack/react-router';
-import { ChevronLeft, FolderPlus, FolderTree, Plus } from 'lucide-react';
+import { createFileRoute, Link } from '@tanstack/react-router';
+import { BookOpen, ChevronLeft, FolderOpen, Plus } from 'lucide-react';
 import { AppHeader, LoadingPage, PageBody } from '@/components/AppHeader';
 import { buttonVariants } from '@/components/ui/button';
-import { Select } from '@/components/ui/input';
 import { useCategories, useItems } from '@/db/hooks';
-import {
-  buildTree,
-  categoryPathLabel,
-  childrenOf,
-  countItemsDeep,
-  flattenTree,
-  getAncestors,
-  indexById,
-} from '@/domain/categoryTree';
+import { childrenOf, countItemsDeep, getAncestors, indexById } from '@/domain/categoryTree';
 import { SECTION_META } from '@/domain/sections';
-import { ROOT, type Section } from '@/domain/types';
+import { ROOT, type Category, type Item, type Section } from '@/domain/types';
 import { CategoryCard } from '@/features/categories/CategoryCard';
+import { CategoryMenu } from '@/features/categories/CategoryMenu';
+import { ReadingView } from '@/features/categories/ReadingView';
 import { ItemCard } from '@/features/items/ItemCard';
 import { toBnDigits } from '@/lib/bn';
 
-type SectionSearch = { cat?: string };
+type SectionSearch = { cat?: string; mode?: 'read' };
 
 export const Route = createFileRoute('/$section/')({
-  validateSearch: (search: Record<string, unknown>): SectionSearch =>
-    typeof search.cat === 'string' && search.cat ? { cat: search.cat } : {},
+  validateSearch: (search: Record<string, unknown>): SectionSearch => ({
+    ...(typeof search.cat === 'string' && search.cat ? { cat: search.cat } : {}),
+    ...(search.mode === 'read' ? { mode: 'read' } : {}),
+  }),
   component: SectionPage,
 });
 
 function SectionPage() {
   const { section } = Route.useParams();
-  const { cat } = Route.useSearch();
-  const navigate = useNavigate();
+  const { cat, mode } = Route.useSearch();
+  const reading = mode === 'read';
   const categories = useCategories(section);
   const items = useItems(section);
   const meta = SECTION_META[section];
@@ -46,8 +41,86 @@ function SectionPage() {
 
   const byId = indexById(categories);
   const current = cat ? byId.get(cat) : undefined;
+  const parentCat = current && current.parentId !== ROOT ? current.parentId : undefined;
+
+  return (
+    <>
+      <AppHeader
+        subtitle={reading ? `${meta.label}: পড়ার মোড` : (current?.name ?? meta.tagline)}
+        back={
+          current && !reading
+            ? { to: '/$section', params: { section }, search: parentCat ? { cat: parentCat } : {} }
+            : undefined
+        }
+      />
+      <PageBody>
+        <nav
+          aria-label="দেখার ধরন"
+          className="relative mt-2 flex rounded-full border border-stone-200 bg-white p-1 shadow-xs"
+        >
+          <Link
+            to="/$section"
+            params={{ section }}
+            search={current ? { cat: current.id } : {}}
+            replace
+            activeOptions={{ exact: true }}
+            className={buttonVariants({
+              variant: reading ? 'ghost' : 'primary',
+              className: 'flex-1',
+            })}
+          >
+            <FolderOpen /> ফোল্ডার
+          </Link>
+          <Link
+            to="/$section"
+            params={{ section }}
+            search={{ cat: current?.id, mode: 'read' }}
+            replace
+            activeOptions={{ exact: true }}
+            className={buttonVariants({
+              variant: reading ? 'primary' : 'ghost',
+              className: 'flex-1',
+            })}
+          >
+            <BookOpen /> পড়ার মোড
+          </Link>
+        </nav>
+        {cat && !current && !reading && (
+          <p className="rounded-2xl bg-amber-50 p-3 text-sm text-amber-800">
+            ক্যাটাগরিটি পাওয়া যায়নি, মূল ফোল্ডার দেখানো হচ্ছে।
+          </p>
+        )}
+        {reading ? (
+          <ReadingView key={section} section={section} categories={categories} items={items} />
+        ) : (
+          <FolderView
+            section={section}
+            categories={categories}
+            items={items}
+            current={current}
+            byId={byId}
+          />
+        )}
+      </PageBody>
+    </>
+  );
+}
+
+function FolderView({
+  section,
+  categories,
+  items,
+  current,
+  byId,
+}: {
+  section: Section;
+  categories: Category[];
+  items: Item[];
+  current?: Category;
+  byId: Map<string, Category>;
+}) {
+  const meta = SECTION_META[section];
   const currentId = current?.id ?? ROOT;
-  const trail = current ? getAncestors(byId, current.id) : [];
   const childCategories = childrenOf(categories, currentId);
   const counts = countItemsDeep(categories, items);
   const directItems = items.filter((item) =>
@@ -55,131 +128,62 @@ function SectionPage() {
       ? item.categoryId === current.id
       : item.categoryId === ROOT || !byId.has(item.categoryId),
   );
-  const parentCat = current && current.parentId !== ROOT ? current.parentId : undefined;
 
   return (
     <>
-      <AppHeader
-        subtitle={current ? current.name : meta.tagline}
-        back={
-          current
-            ? { to: '/$section', params: { section }, search: parentCat ? { cat: parentCat } : {} }
-            : undefined
-        }
-      />
-      <PageBody>
-        {current ? (
-          <Breadcrumbs section={section} trail={trail} />
-        ) : (
-          <>
-            <VerseBanner text={meta.verse.text} source={meta.verse.source} />
-          </>
-        )}
+      {current ? (
+        <Breadcrumbs section={section} trail={getAncestors(byId, current.id)} />
+      ) : (
+        <VerseBanner text={meta.verse.text} source={meta.verse.source} />
+      )}
+      <div className="flex items-center justify-between gap-2">
+        <Link
+          to="/$section/new"
+          params={{ section }}
+          search={current ? { cat: current.id } : {}}
+          state={{ itemFormOrigin: true }}
+          className={buttonVariants({ className: 'min-h-11' })}
+        >
+          <Plus /> নতুন {meta.label}
+        </Link>
+        <CategoryMenu section={section} parentId={currentId} />
+      </div>
 
-        {categories.length > 0 && (
-          <div>
-            <label
-              htmlFor="category-jump"
-              className="mb-1 block text-sm font-medium text-stone-700"
-            >
-              ক্যাটাগরিতে যান
-            </label>
-            <Select
-              id="category-jump"
-              value={current?.id ?? ROOT}
-              onChange={(event) => {
-                const id = event.target.value;
-                void navigate({
-                  to: '/$section',
-                  params: { section },
-                  search: id === ROOT ? {} : { cat: id },
-                });
-              }}
-            >
-              <option value={ROOT}>মূল ক্যাটাগরি</option>
-              {flattenTree(buildTree(categories)).map(({ category }) => (
-                <option key={category.id} value={category.id}>
-                  {categoryPathLabel(byId, category.id)}
-                </option>
-              ))}
-            </Select>
-          </div>
-        )}
+      {childCategories.length > 0 && (
+        <section aria-label="ক্যাটাগরি" className="space-y-3">
+          {childCategories.map((category) => (
+            <CategoryCard
+              key={category.id}
+              section={section}
+              category={category}
+              count={counts.get(category.id) ?? 0}
+            />
+          ))}
+        </section>
+      )}
 
-        {cat && !current && (
-          <p className="rounded-2xl bg-amber-50 p-3 text-sm text-amber-800">
-            ক্যাটাগরিটি পাওয়া যায়নি, সকল {meta.label} দেখানো হচ্ছে।
-          </p>
-        )}
+      {directItems.length > 0 && (
+        <section aria-labelledby="items-heading" className="space-y-2">
+          <h2 id="items-heading" className="px-1 text-sm font-semibold text-stone-500">
+            {current ? `${current.name}-এর ${meta.label}` : `ক্যাটাগরিহীন ${meta.label}`} (
+            {toBnDigits(directItems.length)})
+          </h2>
+          {directItems.map((item, index) => (
+            <ItemCard
+              key={item.id}
+              item={item}
+              manage={{ isFirst: index === 0, isLast: index === directItems.length - 1 }}
+            />
+          ))}
+        </section>
+      )}
 
-        <div className="flex flex-wrap gap-2">
-          <Link
-            to="/$section/new"
-            params={{ section }}
-            search={current ? { cat: current.id } : {}}
-            state={{ itemFormOrigin: true }}
-            className={buttonVariants()}
-          >
-            <Plus /> নতুন {meta.label}
-          </Link>
-          <Link
-            to="/$section/categories/new"
-            params={{ section }}
-            search={{ parent: currentId, cat: current?.id ?? ROOT }}
-            state={{ categoryCreateOrigin: true }}
-            className={`${buttonVariants({ variant: 'outline' })} min-h-11`}
-          >
-            <FolderPlus /> {current ? 'উপ-ক্যাটাগরি' : 'ক্যাটাগরি'}
-          </Link>
-          <Link
-            to="/$section/categories"
-            params={{ section }}
-            search={current ? { cat: current.id } : {}}
-            className={buttonVariants({ variant: 'ghost' })}
-          >
-            <FolderTree /> ক্যাটাগরি ব্যবস্থাপনা
-          </Link>
+      {childCategories.length === 0 && directItems.length === 0 && (
+        <div className="rounded-3xl border border-dashed border-stone-300 bg-white/60 p-8 text-center">
+          <p className="font-semibold text-stone-700">এখানে এখনো কিছু নেই</p>
+          <p className="mt-1 text-sm text-stone-500">নতুন {meta.label} বা ক্যাটাগরি যুক্ত করে শুরু করুন।</p>
         </div>
-        <p className="text-sm text-stone-600">নতুন আইটেম ও ক্যাটাগরি আলাদা পাতায় তৈরি হবে।</p>
-
-        {childCategories.length > 0 && (
-          <section aria-label="ক্যাটাগরি" className="space-y-3">
-            {childCategories.map((category) => (
-              <CategoryCard
-                key={category.id}
-                section={section}
-                category={category}
-                categories={categories}
-                counts={counts}
-                originCategoryId={current?.id}
-              />
-            ))}
-          </section>
-        )}
-
-        {directItems.length > 0 && (
-          <section aria-labelledby="items-heading" className="space-y-2">
-            <h2 id="items-heading" className="px-1 text-sm font-semibold text-stone-500">
-              {current ? `${current.name}-এর ${meta.label}` : `ক্যাটাগরিহীন ${meta.label}`} (
-              {toBnDigits(directItems.length)})
-            </h2>
-            {directItems.map((item, index) => (
-              <ItemCard
-                key={item.id}
-                item={item}
-                manage={{ isFirst: index === 0, isLast: index === directItems.length - 1 }}
-              />
-            ))}
-          </section>
-        )}
-
-        {childCategories.length === 0 && directItems.length === 0 && (
-          <div className="rounded-3xl border border-dashed border-stone-300 bg-white/60 p-8 text-center">
-            <p className="font-semibold text-stone-700">এখানে এখনো কিছু নেই</p>
-            <p className="mt-1 text-sm text-stone-500">নতুন {meta.label} বা ক্যাটাগরি যুক্ত করে শুরু করুন।</p>
-          </div>
-        )}
-      </PageBody>
+      )}
     </>
   );
 }

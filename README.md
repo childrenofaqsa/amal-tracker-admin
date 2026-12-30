@@ -1,5 +1,18 @@
 # Amal Admin
 
+## Browsing and reading
+
+- **ফোল্ডার** shows only the current folder's items and immediate subfolders.
+  Use the breadcrumb to go up. The new-item button preselects the open folder;
+  at the top level, items start uncategorized.
+- Use **⋮** to create, reorder, or remove folders at this level. Only empty
+  folders can be deleted. **ক্যাটাগরি ব্যবস্থাপনা** lists the whole section for
+  opening, editing, and moving categories.
+- **পড়ার মোড** starts with the whole section, including uncategorized items.
+  Filter by one or more branches, or choose **সব ক্যাটাগরি দেখুন** to reset.
+  Tap a category, subcategory, or item header to toggle it. Expand/collapse
+  all affects only the filtered lists. Open/closed states are saved locally.
+
 ## GitHub Pages
 
 In the repository's **Settings → Pages**, set the build and deployment source to

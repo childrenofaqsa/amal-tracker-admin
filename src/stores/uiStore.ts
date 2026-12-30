@@ -9,7 +9,7 @@ type UiState = {
   _hydrated: boolean;
   _hydrationError: string | null;
   collapsed: Record<string, boolean>;
-  setCollapsed: (key: string, collapsed: boolean) => void;
+  setCollapsed: (key: string | string[], collapsed: boolean) => void;
   toasts: Toast[];
   toast: (message: string, tone?: ToastTone) => void;
   dismissToast: (id: string) => void;
@@ -71,7 +71,11 @@ export const useUiStore = create<UiState>()(
       collapsed: {},
       setCollapsed: (key, collapsed) => {
         if (!get()['_hydrated']) return;
-        set((state) => ({ collapsed: { ...state.collapsed, [key]: collapsed } }));
+        set((state) => {
+          const next = { ...state.collapsed };
+          for (const id of Array.isArray(key) ? key : [key]) next[id] = collapsed;
+          return { collapsed: next };
+        });
       },
       toasts: [],
       toast: (message, tone = 'success') => {

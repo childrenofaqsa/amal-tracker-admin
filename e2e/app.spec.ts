@@ -7,7 +7,8 @@ test('create category tree and item, then see it on the Today view', async ({ pa
   await expect(page).toHaveURL(/\/amal$/);
   await expect(page.getByRole('heading', { name: 'নেক আমলের পথে...' })).toBeVisible();
 
-  await page.getByRole('link', { name: 'ক্যাটাগরি', exact: true }).click();
+  await page.getByRole('button', { name: 'ক্যাটাগরি মেনু' }).click();
+  await page.getByRole('menuitem', { name: 'ক্যাটাগরি যোগ করুন' }).click();
   await page.getByLabel(/^নাম/).fill('নামাজ ও ইবাদত');
   await page.getByRole('button', { name: 'সংরক্ষণ করুন' }).click();
   await expect(page).toHaveURL(/\/amal$/);
@@ -17,7 +18,8 @@ test('create category tree and item, then see it on the Today view', async ({ pa
     .first()
     .click();
   await expect(page).toHaveURL(/cat=/);
-  await page.getByRole('link', { name: 'উপ-ক্যাটাগরি', exact: true }).click();
+  await page.getByRole('button', { name: 'ক্যাটাগরি মেনু' }).click();
+  await page.getByRole('menuitem', { name: 'উপ-ক্যাটাগরি যোগ করুন' }).click();
   await page.getByLabel(/^নাম/).fill('সুন্নত নামাজ');
   await page.getByRole('button', { name: 'সংরক্ষণ করুন' }).click();
   await expect(page).toHaveURL(/\/amal\?cat=/);
@@ -25,9 +27,12 @@ test('create category tree and item, then see it on the Today view', async ({ pa
   await page.getByRole('link', { name: /সুন্নত নামাজ/ }).click();
   await expect(page.getByRole('heading', { name: 'সুন্নত নামাজ', exact: true })).toBeVisible();
 
+  const folderUrl = page.url();
+  const categoryId = new URL(folderUrl).searchParams.get('cat');
+  if (!categoryId) throw new Error('Expected a nested folder');
   await page.getByRole('link', { name: 'নতুন আমল' }).click();
   await expect(page.getByRole('heading', { name: 'নতুন আমল যুক্ত করুন' })).toBeVisible();
-  await expect(page.getByLabel('ক্যাটাগরি')).toHaveValue(/.+/);
+  await expect(page.getByLabel('ক্যাটাগরি')).toHaveValue(categoryId);
   await page.getByLabel(/আমল-এর নাম/).fill('জুমার সুন্নত');
   await page.getByLabel(/সংক্ষিপ্ত বাণী/).fill('জুমার দিনের বিশেষ আমল');
   await page.getByRole('button', { name: 'রেফারেন্স যোগ করুন' }).first().click();
@@ -44,6 +49,31 @@ test('create category tree and item, then see it on the Today view', async ({ pa
   await expect(page.getByRole('heading', { name: 'সুন্নত নামাজ', exact: true })).toBeVisible();
   await expect(page.getByText('জুমার সুন্নত')).toBeVisible();
   await expect(page.getByText('প্রতি সপ্তাহ: শুক্রবার')).toBeVisible();
+
+  await page.getByRole('link', { name: 'পড়ার মোড' }).click();
+  const currentMode = page
+    .getByRole('navigation', { name: 'দেখার ধরন' })
+    .locator('[aria-current="page"]');
+  await expect(currentMode).toHaveText('পড়ার মোড');
+  await expect(page.getByText('জুমার দিনের বিশেষ আমল')).toBeVisible();
+  await expect(page.getByText(/সূরা জুমা : ৯/)).toBeVisible();
+  await expect(page.getByRole('link', { name: /quran.com/ })).toHaveAttribute(
+    'href',
+    'https://quran.com/62/9',
+  );
+  await page.getByRole('button', { name: /জুমার সুন্নত/ }).click();
+  await expect(page.getByText('জুমার দিনের বিশেষ আমল')).toBeHidden();
+  await page.getByRole('button', { name: /সুন্নত নামাজ/ }).click();
+  await expect(page.getByRole('button', { name: /জুমার সুন্নত/ })).toBeHidden();
+  await expect(page.getByRole('button', { name: /নামাজ ও ইবাদত/ })).toHaveAttribute(
+    'aria-expanded',
+    'true',
+  );
+  await page.getByRole('button', { name: 'সব খুলুন' }).click();
+  await expect(page.getByText('জুমার দিনের বিশেষ আমল')).toBeVisible();
+  await page.getByRole('link', { name: 'ফোল্ডার' }).click();
+  await expect(page).toHaveURL(folderUrl);
+  await expect(currentMode).toHaveText('ফোল্ডার');
 
   // 2026-11-06 is a Friday, 2026-11-07 a Saturday.
   await page.goto('today?date=2026-11-06');
@@ -131,15 +161,22 @@ test('preserves Today and its date when leaving an item, and protects unsaved ed
 
 test('category navigation retains context and expansion across reloads', async ({ page }) => {
   await page.goto('./');
-  await page.getByRole('link', { name: 'ক্যাটাগরি', exact: true }).click();
+  await page.getByRole('button', { name: 'ক্যাটাগরি মেনু' }).click();
+  await page.getByRole('menuitem', { name: 'ক্যাটাগরি যোগ করুন' }).click();
   await page.getByLabel(/^নাম/).fill('প্রথম ক্যাটাগরি');
   await page.getByRole('button', { name: 'সংরক্ষণ করুন' }).click();
-  await page.getByRole('button', { name: 'প্রথম ক্যাটাগরি খুলুন' }).click();
+  await page.getByRole('link', { name: 'পড়ার মোড' }).click();
+  await page.getByRole('button', { name: /প্রথম ক্যাটাগরি/ }).click();
   await page.reload();
-  await expect(page.getByRole('button', { name: 'প্রথম ক্যাটাগরি বন্ধ করুন' })).toBeVisible();
-  await page.getByLabel('ক্যাটাগরিতে যান').selectOption({ label: 'প্রথম ক্যাটাগরি' });
+  await expect(page.getByRole('button', { name: /প্রথম ক্যাটাগরি/ })).toHaveAttribute(
+    'aria-expanded',
+    'false',
+  );
+  await page.getByRole('link', { name: 'ফোল্ডার' }).click();
+  await page.getByRole('link', { name: /প্রথম ক্যাটাগরি/ }).click();
   const categoryUrl = page.url();
-  await page.getByRole('link', { name: 'ক্যাটাগরি ব্যবস্থাপনা' }).click();
+  await page.getByRole('button', { name: 'ক্যাটাগরি মেনু' }).click();
+  await page.getByRole('menuitem', { name: 'ক্যাটাগরি ব্যবস্থাপনা' }).click();
   await page.getByRole('button', { name: 'ফিরে যান' }).click();
   await expect(page).toHaveURL(categoryUrl);
   await expect(page.getByRole('link', { name: 'আমল', exact: true })).toHaveAttribute(
