@@ -8,6 +8,7 @@ import {
 import { ChevronLeft, Leaf, Settings } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { SyncButton } from '@/features/sync/SyncButton';
+import { activeSyncProvider } from '@/features/sync/syncProvider';
 import { MosqueArt } from './MosqueArt';
 
 type AppHeaderProps = {
@@ -44,7 +45,7 @@ export function AppHeader({ subtitle, back, actions }: AppHeaderProps) {
         </div>
         <div className="flex shrink-0 items-center gap-2">
           {actions}
-          <SyncButton />
+          {activeSyncProvider.isAvailable() && <SyncButton />}
           <Link
             to="/settings"
             aria-label="সেটিংস"
